@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Món Quà Bất Ngờ</title>
+    <style>
+        /* --- CSS CHO CẢ HAI TRANG --- */
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #000; color: white; }
+        
+        /* --- CSS CHO TRANG CHỈNH SỬA (?edit=true) --- */
+        #editor-container { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f4f4f4; color: #333; z-index: 1000; overflow-y: auto; padding: 20px; box-sizing: border-box; }
+        .editor-box { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .editor-box h1 { text-align: center; color: #ff4d6d; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .form-group textarea { height: 120px; resize: vertical; }
+        .btn-group { text-align: center; margin-top: 25px; }
+        .btn-editor { padding: 12px 24px; background-color: #ff4d6d; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; transition: background 0.3s; }
+        .btn-editor:hover { background-color: #ff758f; }
+        #link-result { display: none; margin-top: 20px; text-align: center; padding: 15px; background: #e9ecef; border-radius: 8px; }
+        #card-link { display: block; word-break: break-all; color: #ff4d6d; text-decoration: none; font-weight: bold; margin-bottom: 10px; }
+
+        /* --- CSS CHO TRANG THIỆP (Giao diện chính) --- */
+        #card-container { display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; position: relative; }
+        
+        /* Nền Trời Sao, Hoa, Sao Băng */
+        #view-scene { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at center, #1a1a2e 0%, #16161d 100%); z-index: 1; }
+        /* Hiệu ứng nền sẽ được thêm bằng JS */
+
+        /* Giai đoạn 1: Lá thư ban đầu */
+        #initial-envelope { display: flex; flex-direction: column; align-items: center; cursor: pointer; z-index: 10; transition: transform 0.5s; }
+        #initial-envelope:hover { transform: scale(1.05); }
+        .envelope-icon { font-size: 100px; color: #ff4d6d; animation: float 3s infinite ease-in-out; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        /* Giai đoạn 2: Rơi tên và ảnh */
+        .falling-item { position: absolute; color: #ffd700; font-weight: bold; font-size: 24px; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); pointer-events: none; z-index: 2; white-space: nowrap; }
+        .falling-image { position: absolute; width: 60px; height: 60px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 10px rgba(255,255,255,0.5); pointer-events: none; z-index: 2; }
+
+        /* Giai đoạn 3: Thư khổng lồ */
+        #huge-envelope { display: none; position: absolute; bottom: -500px; font-size: 200px; color: #ff758f; cursor: pointer; z-index: 20; transition: bottom 2s cubic-bezier(0.22, 1, 0.36, 1); }
+        #huge-envelope.show { bottom: 20%; animation: hugeFloat 4s infinite 2s ease-in-out; }
+        @keyframes hugeFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-30px); } }
+
+        /* Giai đoạn 4: Lời chúc (Popup) */
+        #wish-popup { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.8); width: 85%; max-width: 450px; background: rgba(255, 255, 255, 0.95); color: #333; padding: 40px; border-radius: 20px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 100; opacity: 0; transition: all 0.5s; }
+        #wish-popup.open { display: block; transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        #wish-popup h1 { color: #ff4d6d; margin-top: 0; }
+        #wish-popup p { line-height: 1.6; font-size: 18px; white-space: pre-wrap; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer; color: #aaa; }
+    }
+    </style>
+</head>
+<body>
+
+    <audio id="bgMusic" loop></audio>
+
+    <div id="editor-container">
+        <div class="editor-box">
+            <h1>🛠️ Chỉnh Sửa Thiệp</h1>
+            <p style="text-align:center; font-size:14px; color:#666;">Nhập thông tin, nhấn "Tạo Thiệp" và gửi link cho bạn bè.</p>
+            <form id="editor-form">
+                <div class="form-group">
+                    <label>Tên Người Nhận (ngăn cách bằng dấu phẩy):</label>
+                    <input type="text" id="recipients" placeholder="Ví dụ: Anh Tú, Lan Hương, Gia đình 10A..." required>
+                </div>
+                <div class="form-group">
+                    <label>Link Ảnh Rơi (ngăn cách bằng dấu phẩy, tùy chọn):</label>
+                    <textarea id="imageUrls" placeholder="Dán link ảnh online vào đây, cách nhau bằng dấu phẩy..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Tiêu Đề Lời Chúc (cuối cùng):</label>
+                    <input type="text" id="wishTitle" placeholder="Ví dụ: Chúc Mừng Năm Mới!" required>
+                </div>
+                <div class="form-group">
+                    <label>Nội Dung Lời Chúc:</label>
+                    <textarea id="wishContent" placeholder="Nhập nội dung lời chúc chi tiết..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Link Nhạc Nền (mp3 online):</label>
+                    <input type="text" id="musicUrl" placeholder="Link nhạc mp3, ví dụ: Bensound, Google Drive..." required>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn-editor">Tạo Thiệp & Lấy Link</button>
+                </div>
+            </form>
+            <div id="link-result">
+                <label>Link thiệp của bạn:</label>
+                <a href="#" id="card-link" target="_blank"></a>
+                <p style="font-size:13px; color:#777;">Copy link trên để gửi hoặc dùng tạo mã QR.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="card-container">
+        <div id="view-scene"></div>
+
+        <div id="initial-envelope" onclick="startSequence()">
+            <div class="envelope-icon">✉️</div>
+            <p style="font-size: 18px; color: #ff758f; margin-top: 10px;">Bạn có một lá thư mới!</p>
+            <p style="font-size: 14px; color: #aaa;">(Bấm để mở)</p>
+        </div>
+
+        <div id="huge-envelope" onclick="openWish()">📩</div>
+
+        <div id="wish-popup">
+            <span class="close-btn" onclick="closeWish()">×</span>
+            <h1 id="displayTitle"></h1>
+            <p id="displayContent"></p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+
+    <script>
+        // ==========================================
+        // --- LOGIC XỬ LÝ EDITOR VÀ DỮ LIỆU URL ---
+        // ==========================================
+        const urlParams = new URLSearchParams(window.location.search);
+        const isEditMode = urlParams.get('edit') === 'true';
+
+        // 1. Dữ liệu mặc định (Nếu không có trong URL)
+        const defaultData = {
+            r: "Bạn, Mọi Người, Gia Đình, Bạn Bè",
+            i: "https://i.imgur.com/8Qj8n2V.png,https://i.imgur.com/X4y5P7i.png", // Link ảnh mẫu
+            t: "Chúc Mừng!",
+            c: "Chúc bạn một ngày thật tuyệt vời, luôn tràn đầy niềm vui và hạnh phúc bên những người thân yêu!",
+            m: "https://www.bensound.com/bensound-music/bensound-love.mp3" // Nhạc mẫu
+        };
+
+        // 2. Lấy dữ liệu thực tế (URL hoặc mặc định)
+        const data = {
+            r: decodeURIComponent(urlParams.get('r') || defaultData.r),
+            i: decodeURIComponent(urlParams.get('i') || defaultData.i),
+            t: decodeURIComponent(urlParams.get('t') || defaultData.t),
+            c: decodeURIComponent(urlParams.get('c') || defaultData.c),
+            m: decodeURIComponent(urlParams.get('m') || defaultData.m)
+        };
+
+        // 3. Xử lý Chế độ Chỉnh Sửa
+        if (isEditMode) {
+            document.getElementById('editor-container').style.display = 'block';
+            document.getElementById('card-container').style.display = 'none';
+
+            // Điền dữ liệu hiện tại vào form
+            document.getElementById('recipients').value = data.r;
+            document.getElementById('imageUrls').value = data.i;
+            document.getElementById('wishTitle').value = data.t;
+            document.getElementById('wishContent').value = data.c;
+            document.getElementById('musicUrl').value = data.m;
+
+            // Xử lý Submit form
+            document.getElementById('editor-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const r = encodeURIComponent(document.getElementById('recipients').value);
+                const i = encodeURIComponent(document.getElementById('imageUrls').value);
+                const t = encodeURIComponent(document.getElementById('wishTitle').value);
+                const c = encodeURIComponent(document.getElementById('wishContent').value);
+                const m = encodeURIComponent(document.getElementById('musicUrl').value);
+
+                const queryString = `r=${r}&i=${i}&t=${t}&c=${c}&m=${m}`;
+                const currentLink = window.location.href.split('?')[0];
+                const finalLink = `${currentLink}?${queryString}`;
+
+                document.getElementById('card-link').href = finalLink;
+                document.getElementById('card-link').innerText = finalLink;
+                document.getElementById('link-result').style.display = 'block';
+            });
+        }
+
+        // ==========================================
+        // --- LOGIC XỬ LÝ HIỆU ỨNG THIỆP ---
+        // ==========================================
+        if (!isEditMode) {
+            // Chuẩn bị dữ liệu hiển thị
+            const recipientArray = data.r.split(',');
+            const imageArray = data.i.split(',').filter(url => url.trim() !== '');
+            document.getElementById('displayTitle').innerText = data.t;
+            document.getElementById('displayContent').innerText = data.c;
+            document.getElementById('bgMusic').src = data.m;
+
+            // --- Giai đoạn 1: Bắt đầu chuỗi hiệu ứng ---
+            function startSequence() {
+                // Phát nhạc
+                const music = document.getElementById('bgMusic');
+                music.play().catch(e => console.log("Music blocked:", e));
+
+                // Ẩn lá thư đầu
+                document.getElementById('initial-envelope').style.display = 'none';
+                
+                // Hiện nền trời sao, hoa
+                const scene = document.getElementById('view-scene');
+                scene.style.display = 'block';
+                initBackgroundEffects();
+
+                // Tạo sao băng
+                createShootingStars();
+
+                // Bắt đầu rơi tên và ảnh
+                startFallingItems();
+            }
+
+            // --- Nền Trời Sao và Sao Băng ---
+            function initBackgroundEffects() {
+                // Tạo sao (ngẫu nhiên)
+                for (let i = 0; i < 100; i++) {
+                    let star = document.createElement('div');
+                    star.className = 'star';
+                    star.style.position = 'absolute';
+                    star.style.width = Math.random() * 3 + 'px';
+                    star.style.height = star.style.width;
+                    star.style.background = 'white';
+                    star.style.borderRadius = '50%';
+                    star.style.opacity = Math.random();
+                    star.style.top = Math.random() * 100 + '%';
+                    star.style.left = Math.random() * 100 + '%';
+                    star.style.zIndex = 1;
+                    star.style.animation = `twinkle ${Math.random() * 3 + 2}s infinite`;
+                    document.getElementById('view-scene').appendChild(star);
+                }
+                // Thêm CSS twinkle vào head
+                let style = document.createElement('style');
+                style.innerHTML = '@keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }';
+                document.head.appendChild(style);
+            }
+
+            function createShootingStars() {
+                setInterval(() => {
+                    let star = document.createElement('div');
+                    star.style.position = 'absolute';
+                    star.style.width = '2px';
+                    star.style.height = '150px';
+                    star.style.background = 'linear-gradient(to top, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 100%)';
+                    star.style.top = '-150px';
+                    star.style.left = Math.random() * 100 + '%';
+                    star.style.transform = 'rotate(-45deg)';
+                    star.style.zIndex = 1;
+                    star.style.animation = 'shootingStar 2s linear';
+                    document.getElementById('view-scene').appendChild(star);
+                    
+                    setTimeout(() => star.remove(), 2000);
+                }, 3000); // Mỗi 3 giây có sao băng
+
+                let style = document.createElement('style');
+                style.innerHTML = '@keyframes shootingStar { from { transform: translate(0, 0) rotate(-45deg); opacity: 1; } to { transform: translate(-100vh, 100vh) rotate(-45deg); opacity: 0; } }';
+                document.head.appendChild(style);
+            }
+
+            // --- Rơi Tên và Ảnh ---
+            function startFallingItems() {
+                let totalItems = recipientArray.length + imageArray.length;
+                let itemsCreated = 0;
+                let isNames = true; // Luân phiên rơi tên và ảnh
+
+                let fallInterval = setInterval(() => {
+                    let item;
+                    if (isNames && recipientArray.length > 0) {
+                        // Rơi tên
+                        let name = recipientArray.shift();
+                        item = document.createElement('div');
+                        item.className = 'falling-item';
+                        item.innerText = name.trim();
+                        isNames = false; // Lần sau rơi ảnh
+                    } else if (imageArray.length > 0) {
+                        // Rơi ảnh
+                        let imgUrl = imageArray.shift();
+                        item = document.createElement('img');
+                        item.className = 'falling-image';
+                        item.src = imgUrl.trim();
+                        isNames = true; // Lần sau rơi tên
+                    } else if (recipientArray.length > 0) {
+                         // Nếu hết ảnh nhưng còn tên
+                        let name = recipientArray.shift();
+                        item = document.createElement('div');
+                        item.className = 'falling-item';
+                        item.innerText = name.trim();
+                    }
+
+                    if (item) {
+                        item.style.left = Math.random() * 80 + 10 + '%'; // Giữa màn hình
+                        item.style.top = '-100px';
+                        document.getElementById('card-container').appendChild(item);
+
+                        let fallTime = Math.random() * 4 + 4; // 4-8 giây
+                        let style = `animation: fallItem ${fallTime}s linear forwards;`;
+                        item.style.cssText += style;
+
+                        setTimeout(() => item.remove(), fallTime * 1000);
+                        itemsCreated++;
+                    }
+
+                    // Kiểm tra khi nào rơi xong
+                    if (recipientArray.length === 0 && imageArray.length === 0) {
+                        clearInterval(fallInterval);
+                        // Đợi các mục cuối cùng rơi xong rồi hiện thư khổng lồ
+                        setTimeout(showHugeEnvelope, 5000);
+                    }
+                }, 1000); // Mỗi 1 giây rơi 1 mục
+
+                let fallStyle = document.createElement('style');
+                fallStyle.innerHTML = '@keyframes fallItem { from { top: -100px; transform: translateX(0) rotate(0deg); } to { top: 110vh; transform: translateX(${Math.random() * 50 - 25}px) rotate(${Math.random() * 360}deg); } }';
+                document.head.appendChild(fallStyle);
+            }
+
+            // --- Thư Khổng Lồ ---
+            function showHugeEnvelope() {
+                const huge = document.getElementById('huge-envelope');
+                huge.style.display = 'block';
+                setTimeout(() => huge.classList.add('show'), 100);
+            }
+
+            // --- Lời Chúc (Popup) ---
+            function openWish() {
+                // Ẩn thư khổng lồ
+                document.getElementById('huge-envelope').style.display = 'none';
+                
+                // Hiện Popup lời chúc
+                const popup = document.getElementById('wish-popup');
+                popup.classList.add('open');
+                
+                // Pháo hoa giấy bắn liên tục
+                startFireworks();
+            }
+
+            function closeWish() {
+                document.getElementById('wish-popup').classList.remove('open');
+            }
+
+            // --- Hiệu ứng Pháo hoa ---
+            function startFireworks() {
+                var duration = 15 * 1000;
+                var animationEnd = Date.now() + duration;
+                var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+                function randomInRange(min, max) {
+                  return Math.random() * (max - min) + min;
+                }
+
+                var interval = setInterval(function() {
+                  var timeLeft = animationEnd - Date.now();
+                  if (timeLeft <= 0) { return clearInterval(interval); }
+                  var particleCount = 50 * (timeLeft / duration);
+                  confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                  confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                }, 250);
+            }
+        }
+    </script>
+</body>
+</html>
